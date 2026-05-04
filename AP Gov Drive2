@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>AP Gov Drive</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #1a0a2e; font-family: 'Segoe UI', sans-serif; overflow: hidden; touch-action: none; }
+#gameCanvas { display: block; width: 100vw; height: 100vh; }
+#ui {
+  position: fixed; top: 0; left: 0; width: 100%; z-index: 10;
+  pointer-events: none;
+}
+#topBar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 16px;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+}
+#scoreBox, #coinsBox, #streakBox {
+  color: #fff; font-size: 15px; font-weight: 700;
+  text-shadow: 0 0 8px rgba(100,200,255,0.8);
+  background: rgba(0,0,0,0.5); border-radius: 20px;
+  padding: 5px 14px; border: 1px solid rgba(100,200,255,0.3);
+}
+#coinsBox { color: #ffe066; text-shadow: 0 0 8px rgba(255,220,50,0.8); border-color: rgba(255,220,50,0.3); }
+#streakBox { color: #ff9966; border-color: rgba(255,150,80,0.3); }
+
+#modeSelect {
+  position: fixed; inset: 0; background: linear-gradient(135deg, #0a1628, #1a0a3e, #0a2810);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 100; color: #fff; gap: 20px;
+}
+#modeSelect h1 { font-size: clamp(28px, 6vw, 52px); color: #7df9ff; text-shadow: 0 0 20px #7df9ff; letter-spacing: 2px; }
+#modeSelect p { font-size: 14px; color: #aaa; max-width: 360px; text-align: center; }
+.modeBtn {
+  width: min(340px, 90vw); padding: 18px 24px; border-radius: 16px; border: none;
+  cursor: pointer; font-size: 16px; font-weight: 700; text-align: left;
+  transition: transform 0.15s, box-shadow 0.15s; pointer-events: all;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.modeBtn span { font-size: 12px; font-weight: 400; opacity: 0.8; }
+.modeBtn:hover { transform: scale(1.03); }
+.modeBtn.free { background: linear-gradient(135deg, #1a4fff, #7b2dff); box-shadow: 0 0 20px rgba(100,100,255,0.4); }
+.modeBtn.forward { background: linear-gradient(135deg, #00b894, #00cec9); box-shadow: 0 0 20px rgba(0,200,180,0.4); }
+.modeBtn.speed { background: linear-gradient(135deg, #e17055, #d63031); box-shadow: 0 0 20px rgba(220,100,80,0.4); }
+.modeBtn.serious { background: linear-gradient(135deg, #2d3748, #1a202c); box-shadow: 0 0 20px rgba(100,100,120,0.4); border: 1px solid rgba(200,200,220,0.25); }
+
+/* ── Unit Selector Screen ── */
+#unitSelect {
+  position: fixed; inset: 0;
+  background: linear-gradient(135deg, #0a1628, #1a0a3e, #0a2810);
+  display: none; flex-direction: column; align-items: center; justify-content: flex-start;
+  z-index: 101; color: #fff; padding: 24px 16px 100px; overflow-y: auto; gap: 14px;
+}
+#unitSelect h2 { font-size: clamp(20px,5vw,34px); color: #7df9ff; text-shadow: 0 0 16px #7df9ff; margin-bottom: 4px; }
+#unitSelect p  { font-size: 13px; color: #aaa; text-align: center; max-width: 360px; margin-bottom: 8px; }
+.unitGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(500px,94vw); }
+.unitBtn {
+  padding: 12px 10px; border-radius: 12px; border: 2px solid rgba(120,180,255,0.25);
+  background: rgba(255,255,255,0.06); color: #fff; cursor: pointer;
+  font-size: 13px; font-weight: 600; text-align: left; line-height: 1.3;
+  transition: all 0.15s; pointer-events: all;
+}
+.unitBtn .unitNum { font-size: 10px; opacity: 0.6; display: block; margin-bottom: 3px; }
+.unitBtn.selected { border-color: #7df9ff; background: rgba(125,249,255,0.15); color: #7df9ff; }
+.unitBtn:hover { background: rgba(255,255,255,0.12); }
+.unitSelectAll {
+  width: min(500px,94vw); padding: 11px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07);
+  color: #ccc; font-size: 13px; cursor: pointer; pointer-events: all;
+}
+.unitSelectAll:hover { background: rgba(255,255,255,0.13); }
+.unitConfirmBtn {
+  width: min(500px,94vw); padding: 15px; border-radius: 14px; border: none;
+  background: linear-gradient(135deg, #1a4fff, #7b2dff);
+  color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; pointer-events: all;
+  box-shadow: 0 0 20px rgba(100,100,255,0.4);
+}
+.unitConfirmBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+#unitCount { font-size: 13px; color: #aaa; }
+
+#feedback {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-size: clamp(28px, 8vw, 60px); font-weight: 900; pointer-events: none;
+  z-index: 50; opacity: 0; transition: opacity 0.3s;
+  text-shadow: 0 0 30px currentColor;
+}
+#questionBanner {
+  position: fixed; bottom: 0; left: 0; width: 100%;
+  background: linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.6) 80%, transparent);
+  padding: 14px 20px 20px;
+  pointer-events: none; z-index: 10;
+}
+#questionText {
+  color: #fff; font-size: clamp(13px, 3.5vw, 18px); text-align: center;
+  text-shadow: 0 0 10px rgba(120,220,255,0.6); line-height: 1.4;
+  max-width: 700px; margin: 0 auto;
+}
+#controls {
+  position: fixed; bottom: 80px; width: 100%;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 0 16px; z-index: 10; pointer-events: none;
+}
+.ctrlBtn {
+  background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+  color: #fff; border-radius: 50%; width: 56px; height: 56px;
+  font-size: 22px; display: flex; align-items: center; justify-content: center;
+  pointer-events: all; user-select: none; -webkit-user-select: none;
+  backdrop-filter: blur(4px); cursor: pointer;
+}
+#steerLeft { border-radius: 50%; }
+#steerRight { border-radius: 50%; }
+#gasBtn { background: rgba(100,255,100,0.2); border-color: rgba(100,255,100,0.4); }
+#brakeBtn { background: rgba(255,100,100,0.2); border-color: rgba(255,100,100,0.4); }
+.dpadRow { display: flex; gap: 8px; align-items: center; }
+.dpadCol { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+
+#shopOverlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 200; color: #fff; gap: 16px;
+}
+#shopOverlay h2 { color: #ffe066; font-size: 28px; }
+.shopItem {
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 12px; padding: 16px 24px; width: min(320px, 85vw);
+  display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer; pointer-events: all;
+}
+.shopItem:hover { background: rgba(255,255,255,0.15); }
+#closeShop {
+  padding: 10px 28px; background: #7b2dff; border: none; border-radius: 20px;
+  color: #fff; font-size: 16px; cursor: pointer; pointer-events: all;
+}
+#shopBtn {
+  position: fixed; top: 60px; right: 16px; z-index: 15;
+  background: rgba(255,220,50,0.2); border: 1px solid rgba(255,220,50,0.4);
+  color: #ffe066; border-radius: 20px; padding: 6px 14px; font-size: 13px;
+  cursor: pointer; backdrop-filter: blur(4px);
+}
+#hintBox {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.8); border: 1px solid rgba(120,255,200,0.4);
+  color: #7dffcc; border-radius: 12px; padding: 10px 20px;
+  font-size: 14px; z-index: 20; display: none; max-width: 80vw; text-align: center;
+}
+#speedBar {
+  position: fixed; left: 16px; top: 50%; transform: translateY(-50%);
+  width: 8px; height: 120px; background: rgba(255,255,255,0.1);
+  border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); z-index: 10;
+}
+#speedFill {
+  position: absolute; bottom: 0; width: 100%; border-radius: 4px;
+  background: linear-gradient(to top, #00ff88, #ffff00, #ff4444);
+  transition: height 0.1s;
+}
+#charFlash {
+  position: fixed; inset: 0; z-index: 999;
+  display: none; pointer-events: none;
+  align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.08);
+}
+#charFlash img {
+  width: min(520px, 88vw);
+  height: min(520px, 88vh);
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 20px;
+  box-shadow: 0 0 60px rgba(255,160,220,0.8), 0 0 120px rgba(255,100,180,0.4);
+}
+
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="charFlash"><img id="charFlashImg" src="" alt=""/></div>
+
+<div id="ui">
+  <div id="topBar">
+    <div id="scoreBox">⭐ 0</div>
+    <div id="streakBox">🔥 0</div>
+    <div id="coinsBox">🪙 0</div>
+  </div>
+</div>
+
+<div id="speedBar"><div id="speedFill" style="height:0%"></div></div>
+
+<button id="shopBtn" onclick="openShop()">🛒 Shop</button>
+
+<div id="feedback"></div>
+<div id="questionBanner"><div id="questionText">Loading question...</div></div>
+
+<div id="hintBox"></div>
+
+<div id="controls">
+  <div class="dpadCol">
+    <div class="dpadRow">
+      <div class="ctrlBtn" id="steerLeft" ontouchstart="keys.left=true" ontouchend="keys.left=false">◀</div>
+      <div class="ctrlBtn" id="steerRight" ontouchstart="keys.right=true" ontouchend="keys.right=false">▶</div>
+    </div>
+  </div>
+  <div class="dpadCol">
+    <div class="ctrlBtn" id="gasBtn" ontouchstart="keys.gas=true" ontouchend="keys.gas=false">▲</div>
+    <div class="ctrlBtn" id="brakeBtn" ontouchstart="keys.brake=true" ontouchend="keys.brake=false">▼</div>
+  </div>
+</div>
+
+<div id="shopOverlay">
+  <h2>🛒 Shop</h2>
+  <div class="shopItem" onclick="buyHint()">
+    <div><div style="font-weight:700">💡 Hint</div><div style="font-size:12px;opacity:0.7">Eliminates 2 wrong answers</div></div>
+    <div style="color:#ffe066">30 🪙</div>
+  </div>
+  <div class="shopItem" onclick="buySpeed()">
+    <div><div style="font-weight:700">⚡ Speed Boost</div><div style="font-size:12px;opacity:0.7">Faster car for 30 seconds</div></div>
+    <div style="color:#ffe066">50 🪙</div>
+  </div>
+  <div class="shopItem" onclick="buyShield()">
+    <div><div style="font-weight:700">🛡 Shield</div><div style="font-size:12px;opacity:0.7">Protect one wrong answer</div></div>
+    <div style="color:#ffe066">40 🪙</div>
+  </div>
+  <button id="closeShop" onclick="closeShop()">Close</button>
+</div>
+
+<div id="modeSelect">
+  <h1>AP GOV DRIVE</h1>
+  <p>Answer AP Government questions by driving through the correct holographic gate!</p>
+  <button class="modeBtn free" onclick="goToUnitSelect('free')">
+    🚗 Free Drive
+    <span>Accelerate, brake, park — full car control</span>
+  </button>
+  <button class="modeBtn forward" onclick="goToUnitSelect('forward')">
+    ➡️ Cruise Mode
+    <span>Always moving forward — slow down to choose</span>
+  </button>
+  <button class="modeBtn speed" onclick="goToUnitSelect('speed')">
+    🔥 Speed Rush
+    <span>Get questions right to go faster — don't miss!</span>
+  </button>
+  <button class="modeBtn serious" onclick="goToUnitSelect('serious')">
+    📚 Serious Mode
+    <span>No distractions — pure study, no pictures</span>
+  </button>
+</div>
+
+<!-- Unit Selector Screen -->
+<div id="unitSelect">
+  <h2>📖 Choose Units</h2>
+  <p>Select which AP Gov units to study. Pick one or mix and match.</p>
+  <div id="unitCount">0 units selected</div>
+  <div class="unitGrid">
+    <button class="unitBtn" data-unit="unit1" onclick="toggleUnit('unit1',this)">
+      <span class="unitNum">Unit 1</span>Foundations of American Democracy
+    </button>
+    <button class="unitBtn" data-unit="unit2" onclick="toggleUnit('unit2',this)">
+      <span class="unitNum">Unit 2</span>Interactions Among Branches
+    </button>
+    <button class="unitBtn" data-unit="unit3" onclick="toggleUnit('unit3',this)">
+      <span class="unitNum">Unit 3</span>Civil Liberties &amp; Civil Rights
+    </button>
+    <button class="unitBtn" data-unit="unit4" onclick="toggleUnit('unit4',this)">
+      <span class="unitNum">Unit 4</span>American Political Ideologies &amp; Federalism
+    </button>
+    <button class="unitBtn" data-unit="unit5" onclick="toggleUnit('unit5',this)">
+      <span class="unitNum">Unit 5</span>Political Participation &amp; Elections
+    </button>
+    <button class="unitBtn" data-unit="unit6" onclick="toggleUnit('unit6',this)">
+      <span class="unitNum">Unit 6</span>Congress
+    </button>
+    <button class="unitBtn" data-unit="unit7" onclick="toggleUnit('unit7',this)">
+      <span class="unitNum">Unit 7</span>The Presidency
+    </button>
+    <button class="unitBtn" data-unit="unit8" onclick="toggleUnit('unit8',this)">
+      <span class="unitNum">Unit 8</span>The Judiciary
+    </button>
+    <button class="unitBtn" data-unit="unit9" onclick="toggleUnit('unit9',this)">
+      <span class="unitNum">Unit 9</span>Interest Groups, Media &amp; Policy
+    </button>
+    <button class="unitBtn" data-unit="unit10" onclick="toggleUnit('unit10',this)">
+      <span class="unitNum">All</span>Everything Mixed
+    </button>
+  </div>
+  <button class="unitSelectAll" onclick="selectAllUnits()">✅ Select All Units</button>
+  <button class="unitConfirmBtn" id="unitConfirmBtn" onclick="confirmUnits()" disabled>Start Driving →</button>
+  <button class="unitSelectAll" onclick="backToModes()" style="color:#888">← Back</button>
+</div>
+
+<script>
+// ─────────── QUESTION BANK (250+) ───────────
+const QUESTIONS = [
+  // Foundational Documents
+  {q:"What year was the Declaration of Independence signed?",a:"1776",w:["1787","1783","1775"],u:"unit1"},
+  {q:"The Constitution replaced which earlier document?",a:"Articles of Confederation",w:["Mayflower Compact","Magna Carta","Northwest Ordinance"],u:"unit1"},
+  {q:"How many articles are in the original Constitution?",a:"7",w:["10","5","12"],u:"unit1"},
+  {q:"The Bill of Rights contains how many amendments?",a:"10",w:["12","8","15"],u:"unit1"},
+  {q:"Which amendment abolished slavery?",a:"13th",w:["14th","15th","12th"],u:"unit1"},
+  {q:"The 14th Amendment guarantees what to all citizens?",a:"Equal Protection",w:["Voting Rights","Free Speech","Right to Bear Arms"],u:"unit1"},
+  {q:"Which document established the first self-governing colony?",a:"Mayflower Compact",w:["Declaration of Independence","Articles of Confederation","Virginia Plan"],u:"unit1"},
+  {q:"The Federalist Papers were written to support ratification of what?",a:"The Constitution",w:["Bill of Rights","Articles of Confederation","Declaration of Independence"],u:"unit1"},
+  {q:"Who wrote Federalist No. 51?",a:"James Madison",w:["Alexander Hamilton","John Jay","Thomas Jefferson"],u:"unit1"},
+  {q:"Federalist No. 10 warns against the dangers of what?",a:"Factions",w:["Tyranny","Monarchy","Anarchy"],u:"unit1"},
+  {q:"Who authored the Declaration of Independence?",a:"Thomas Jefferson",w:["James Madison","Benjamin Franklin","John Adams"],u:"unit1"},
+  {q:"'Life, Liberty, and the pursuit of Happiness' is from which document?",a:"Declaration of Independence",w:["Constitution","Bill of Rights","Articles of Confederation"],u:"unit1"},
+  {q:"The Preamble to the Constitution begins with which words?",a:"We the People",w:["In Congress","All men are","We hold these"],u:"unit1"},
+  {q:"Which philosopher most influenced the Declaration of Independence?",a:"John Locke",w:["Thomas Hobbes","Rousseau","Montesquieu"],u:"unit1"},
+  {q:"Who wrote most of Federalist No. 78 about the judiciary?",a:"Alexander Hamilton",w:["James Madison","John Jay","Benjamin Franklin"],u:"unit1"},
+  {q:"The 'necessary and proper' clause is also called what?",a:"Elastic Clause",w:["Commerce Clause","Supremacy Clause","Due Process Clause"],u:"unit1"},
+  {q:"Which clause makes federal law supreme over state law?",a:"Supremacy Clause",w:["Elastic Clause","Commerce Clause","Full Faith and Credit"],u:"unit1"},
+  {q:"The Northwest Ordinance of 1787 did what?",a:"Organized western territories",w:["Created the Senate","Abolished slavery","Established the Bill of Rights"],u:"unit1"},
+  {q:"Anti-Federalists opposed the Constitution mainly because it lacked what?",a:"Bill of Rights",w:["Strong Congress","Powerful President","Supreme Court"],u:"unit1"},
+  {q:"Which amendment gave women the right to vote?",a:"19th",w:["15th","18th","21st"],u:"unit1"},
+  // Checks and Balances
+  {q:"Which branch can declare laws unconstitutional?",a:"Judicial",w:["Executive","Legislative","None"],u:"unit2"},
+  {q:"Which branch can override a presidential veto?",a:"Legislative",w:["Judicial","Executive","Electoral College"],u:"unit2"},
+  {q:"A presidential veto can be overridden by what vote?",a:"2/3 of Congress",w:["3/4 of Congress","Simple majority","3/5 of Senate"],u:"unit2"},
+  {q:"The power of judicial review was established in which case?",a:"Marbury v. Madison",w:["McCulloch v. Maryland","Gibbons v. Ogden","Roe v. Wade"],u:"unit2"},
+  {q:"Who nominates Supreme Court justices?",a:"The President",w:["Senate","Congress","Chief Justice"],u:"unit2"},
+  {q:"Who confirms Supreme Court justices?",a:"Senate",w:["House","President","Electoral College"],u:"unit2"},
+  {q:"Congress can remove the President through what process?",a:"Impeachment",w:["Referendum","Override","Recall"],u:"unit2"},
+  {q:"How many votes to convict in a Senate impeachment trial?",a:"2/3 of Senate",w:["Simple majority","3/4 of Senate","Unanimous"],u:"unit2"},
+  {q:"Which branch declares war?",a:"Congress",w:["President","Pentagon","Joint Chiefs"],u:"unit2"},
+  {q:"The President is Commander in Chief of what?",a:"Armed Forces",w:["Congress","CIA","Supreme Court"],u:"unit2"},
+  {q:"How long is a Senator's term?",a:"6 years",w:["4 years","2 years","8 years"],u:"unit2"},
+  {q:"How long is a House Representative's term?",a:"2 years",w:["4 years","6 years","8 years"],u:"unit2"},
+  {q:"How long is a Presidential term?",a:"4 years",w:["6 years","2 years","5 years"],u:"unit2"},
+  {q:"The 22nd Amendment limits the President to how many terms?",a:"2",w:["3","1","4"],u:"unit2"},
+  {q:"How many total members are in the Senate?",a:"100",w:["50","435","535"],u:"unit2"},
+  {q:"How many members are in the House of Representatives?",a:"435",w:["100","535","300"],u:"unit2"},
+  {q:"What determines each state's number of House seats?",a:"Population",w:["Land area","GDP","Number of cities"],u:"unit2"},
+  {q:"Each state has how many Senators?",a:"2",w:["1","4","varies"],u:"unit2"},
+  {q:"Which branch controls federal spending?",a:"Legislative",w:["Executive","Judicial","Treasury"],u:"unit2"},
+  {q:"The President can check Congress via what power?",a:"Veto",w:["Filibuster","Pocket veto only","Impeachment"],u:"unit2"},
+  // Civil Liberties & Rights
+  {q:"Which amendment protects freedom of speech?",a:"1st",w:["4th","2nd","5th"],u:"unit3"},
+  {q:"Which amendment protects against unreasonable search and seizure?",a:"4th",w:["5th","1st","6th"],u:"unit3"},
+  {q:"The right to remain silent comes from which amendment?",a:"5th",w:["6th","4th","8th"],u:"unit3"},
+  {q:"'Miranda rights' stem from which Supreme Court case?",a:"Miranda v. Arizona",w:["Gideon v. Wainwright","Mapp v. Ohio","Terry v. Ohio"],u:"unit3"},
+  {q:"Which amendment guarantees the right to a speedy trial?",a:"6th",w:["5th","7th","8th"],u:"unit3"},
+  {q:"Which amendment prohibits cruel and unusual punishment?",a:"8th",w:["6th","5th","10th"],u:"unit3"},
+  {q:"The 'exclusionary rule' prevents evidence obtained how?",a:"Illegally",w:["Abroad","Under oath","By civilians"],u:"unit3"},
+  {q:"Which case established the exclusionary rule for states?",a:"Mapp v. Ohio",w:["Terry v. Ohio","Miranda v. Arizona","Katz v. United States"],u:"unit3"},
+  {q:"Free exercise of religion is protected by which amendment?",a:"1st",w:["14th","4th","9th"],u:"unit3"},
+  {q:"Which amendment says powers not given to feds go to states?",a:"10th",w:["9th","14th","7th"],u:"unit3"},
+  {q:"The 9th Amendment states that rights listed in Constitution are what?",a:"Not exhaustive",w:["Absolute","Federal only","Superseded by states"],u:"unit3"},
+  {q:"Which case ruled segregated schools unconstitutional?",a:"Brown v. Board of Education",w:["Plessy v. Ferguson","Sweatt v. Painter","Bakke v. UC"],u:"unit3"},
+  {q:"Plessy v. Ferguson established what doctrine?",a:"Separate but equal",w:["Judicial review","Incorporation","Clear and present danger"],u:"unit3"},
+  {q:"The 'clear and present danger' test came from which case?",a:"Schenck v. United States",w:["Tinker v. Des Moines","Brandenburg v. Ohio","Gitlow v. New York"],u:"unit3"},
+  {q:"Tinker v. Des Moines protected what type of speech?",a:"Symbolic speech",w:["Hate speech","Commercial speech","Political ads"],u:"unit3"},
+  {q:"Which case said students have rights in school?",a:"Tinker v. Des Moines",w:["Bethel v. Fraser","Hazelwood v. Kuhlmeier","New Jersey v. TLO"],u:"unit3"},
+  {q:"Engel v. Vitale ruled against what in public schools?",a:"School-sponsored prayer",w:["Teaching evolution","Flag salutes","Moment of silence"],u:"unit3"},
+  {q:"Lemon v. Kurtzman created a test for what?",a:"Establishment Clause cases",w:["Free speech","Right to privacy","Search and seizure"],u:"unit3"},
+  {q:"Roe v. Wade (1973) protected the right to what?",a:"Abortion",w:["Contraception","Marriage","Privacy in general"],u:"unit3"},
+  {q:"Griswold v. Connecticut established a right to what?",a:"Privacy",w:["Abortion","Travel","Speech"],u:"unit3"},
+  // Federalism
+  {q:"Federalism divides power between what two levels?",a:"Federal and state",w:["Executive and judicial","President and Congress","Senate and House"],u:"unit4"},
+  {q:"Powers shared by federal and state governments are called what?",a:"Concurrent powers",w:["Reserved powers","Delegated powers","Implied powers"],u:"unit4"},
+  {q:"Powers only held by states are called what?",a:"Reserved powers",w:["Concurrent powers","Delegated powers","Inherent powers"],u:"unit4"},
+  {q:"McCulloch v. Maryland upheld which federal power?",a:"Implied powers",w:["Police powers","Reserved powers","Veto powers"],u:"unit4"},
+  {q:"'Dual federalism' is often called what?",a:"Layer cake federalism",w:["Marble cake federalism","New federalism","Cooperative federalism"],u:"unit4"},
+  {q:"'Cooperative federalism' is often called what?",a:"Marble cake federalism",w:["Layer cake federalism","Dual federalism","Competitive federalism"],u:"unit4"},
+  {q:"Federal grants given to states with specific conditions are called what?",a:"Categorical grants",w:["Block grants","Revenue sharing","Entitlements"],u:"unit4"},
+  {q:"Block grants give states more or less flexibility than categorical grants?",a:"More",w:["Less","Equal","Depends on state"],u:"unit4"},
+  {q:"Unfunded mandates require states to do what?",a:"Comply without federal money",w:["Match federal funds","Request permission","Vote on laws"],u:"unit4"},
+  {q:"The commerce clause allows Congress to regulate what?",a:"Interstate commerce",w:["Intrastate commerce","Foreign treaties","State budgets"],u:"unit4"},
+  {q:"Which Supreme Court case expanded commerce clause power to agriculture?",a:"Wickard v. Filburn",w:["Gibbons v. Ogden","Heart of Atlanta Motel v. US","US v. Lopez"],u:"unit4"},
+  {q:"The 'full faith and credit' clause requires states to do what?",a:"Honor other states' laws",w:["Follow federal laws","Pay federal taxes","Share electoral votes"],u:"unit4"},
+  {q:"Devolution means transferring power to what?",a:"State and local governments",w:["Federal courts","President","Interest groups"],u:"unit4"},
+  {q:"The 16th Amendment allowed Congress to do what?",a:"Collect income tax",w:["Prohibit alcohol","Give women the vote","Establish the Fed"],u:"unit4"},
+  {q:"Which amendment changed how Senators were elected?",a:"17th",w:["16th","18th","15th"],u:"unit4"},
+  // Political Parties & Elections
+  {q:"The US primarily has how many major political parties?",a:"2",w:["3","4","5"],u:"unit5"},
+  {q:"A straight-ticket voter votes for candidates of how many parties?",a:"1",w:["2","All","At least 3"],u:"unit5"},
+  {q:"What is a political party's official statement of beliefs called?",a:"Platform",w:["Caucus","Plank","Manifest"],u:"unit5"},
+  {q:"Gerrymandering is the manipulation of what?",a:"District boundaries",w:["Voting rules","Campaign finance","Ballot access"],u:"unit5"},
+  {q:"A primary election selects what?",a:"A party's nominee",w:["The winner of an election","A committee chair","An electoral delegate"],u:"unit5"},
+  {q:"In a closed primary, only who can vote?",a:"Registered party members",w:["All voters","Independents","Delegates"],u:"unit5"},
+  {q:"The Electoral College has how many total electors?",a:"538",w:["535","500","100"],u:"unit5"},
+  {q:"How many electoral votes needed to win the presidency?",a:"270",w:["538","300","435"],u:"unit5"},
+  {q:"What happens if no candidate wins an Electoral College majority?",a:"House decides the president",w:["Senate decides","Run-off election","Previous winner stays"],u:"unit5"},
+  {q:"Third parties in the US face what major challenge?",a:"Winner-take-all elections",w:["No media coverage","Lack of candidates","Foreign interference"],u:"unit5"},
+  {q:"Voter turnout in the US is generally higher in which elections?",a:"Presidential",w:["Midterm","Local","Primary"],u:"unit5"},
+  {q:"PACs stand for what?",a:"Political Action Committees",w:["Public Affairs Councils","Presidential Advisory Committees","Political Authority Campaigns"],u:"unit5"},
+  {q:"Citizens United v. FEC ruled that corporations have what right?",a:"Free speech in campaign spending",w:["Voting rights","Tax exemptions","Property rights"],u:"unit5"},
+  {q:"Soft money refers to campaign funds given to what?",a:"Political parties",w:["Candidates directly","Super PACs","Individual voters"],u:"unit5"},
+  {q:"The Voting Rights Act of 1965 targeted what?",a:"Racial discrimination in voting",w:["Age restrictions","Poll taxes only","Electoral College"],u:"unit5"},
+  {q:"Poll taxes were banned by which amendment?",a:"24th",w:["19th","15th","23rd"],u:"unit5"},
+  {q:"Which amendment lowered the voting age to 18?",a:"26th",w:["25th","24th","27th"],u:"unit5"},
+  {q:"A filibuster is a tactic used in which chamber?",a:"Senate",w:["House","Supreme Court","Electoral College"],u:"unit5"},
+  {q:"How many votes are needed to end a Senate filibuster (cloture)?",a:"60",w:["51","67","75"],u:"unit5"},
+  {q:"The process of redrawing congressional districts every 10 years is called what?",a:"Reapportionment",w:["Redistricting","Gerrymandering","Enumeration"],u:"unit5"},
+  // Congress
+  {q:"The Speaker of the House belongs to which party?",a:"Majority party",w:["Minority party","Both parties","No party"],u:"unit6"},
+  {q:"The President pro tempore presides over which body?",a:"Senate",w:["House","Cabinet","Electoral College"],u:"unit6"},
+  {q:"Committee chairs are typically members of which party?",a:"Majority party",w:["Minority party","Both parties","Third party"],u:"unit6"},
+  {q:"A conference committee resolves differences between what?",a:"House and Senate bills",w:["President and Congress","States and feds","Courts and Congress"],u:"unit6"},
+  {q:"Pork barrel legislation benefits what?",a:"A specific district or state",w:["All Americans equally","Federal agencies","Foreign allies"],u:"unit6"},
+  {q:"Logrolling is trading votes for what?",a:"Mutual legislative support",w:["Committee seats","Presidential endorsements","Campaign funds"],u:"unit6"},
+  {q:"The Congressional Budget Office does what?",a:"Analyzes budget proposals",w:["Spends federal money","Audits the Treasury","Writes tax law"],u:"unit6"},
+  {q:"A senator can hold the floor indefinitely using what tactic?",a:"Filibuster",w:["Cloture","Hold","Amendment"],u:"unit6"},
+  {q:"An earmark directs federal funds to what?",a:"A specific project in a district",w:["Foreign aid","Emergency relief","General revenue"],u:"unit6"},
+  {q:"The Senate has the exclusive power to do what with treaties?",a:"Ratify them",w:["Negotiate them","Sign them","Propose them"],u:"unit6"},
+  {q:"How many votes needed in the Senate to ratify a treaty?",a:"2/3",w:["Simple majority","3/4","Unanimous"],u:"unit6"},
+  {q:"Revenue bills must originate in which chamber?",a:"House",w:["Senate","President","Both chambers"],u:"unit6"},
+  {q:"Congress's oversight function refers to what?",a:"Monitoring executive agencies",w:["Passing budgets","Ratifying treaties","Confirming judges"],u:"unit6"},
+  {q:"The majority leader of the Senate sets what?",a:"Legislative agenda",w:["Foreign policy","Supreme Court nominees","Cabinet"],u:"unit6"},
+  {q:"A pocket veto occurs when the President does what?",a:"Does not sign a bill within 10 days while Congress is adjourned",w:["Refuses to sign publicly","Signs in secret","Returns bill without comment"],u:"unit6"},
+  // The Presidency
+  {q:"Executive orders have the force of what?",a:"Law",w:["Suggestion","Amendment","Treaty"],u:"unit7"},
+  {q:"The President's cabinet is composed of what?",a:"Heads of executive departments",w:["Congressional leaders","Federal judges","Senior diplomats"],u:"unit7"},
+  {q:"The 25th Amendment deals with what?",a:"Presidential succession and disability",w:["Term limits","Impeachment","War powers"],u:"unit7"},
+  {q:"The War Powers Resolution requires the President to notify Congress within how many days?",a:"48",w:["24","72","30"],u:"unit7"},
+  {q:"Executive privilege allows the President to do what?",a:"Withhold information from Congress",w:["Veto all bills","Appoint without confirmation","Pardon federal crimes"],u:"unit7"},
+  {q:"The President can grant pardons for what kind of offenses?",a:"Federal offenses",w:["State offenses","All crimes","Civil violations"],u:"unit7"},
+  {q:"Which case limited executive privilege?",a:"US v. Nixon",w:["Clinton v. Jones","Youngstown v. Sawyer","Trump v. United States"],u:"unit7"},
+  {q:"The bully pulpit refers to the President's power to do what?",a:"Use their platform to shape public opinion",w:["Command the military","Veto bills","Appoint judges"],u:"unit7"},
+  {q:"Going public means the President does what?",a:"Appeals directly to the American people",w:["Holds a press conference","Releases classified info","Travels abroad"],u:"unit7"},
+  {q:"The President's State of the Union address is required by what?",a:"The Constitution",w:["Federal law","Tradition only","Executive order"],u:"unit7"},
+  {q:"A signing statement is issued when the President does what?",a:"Signs a bill into law",w:["Vetoes a bill","Pardons someone","Appoints a judge"],u:"unit7"},
+  {q:"The National Security Council advises the President on what?",a:"Foreign and defense policy",w:["Economic policy","Judicial appointments","Immigration"],u:"unit7"},
+  {q:"Which president established the tradition of a Cabinet?",a:"George Washington",w:["Thomas Jefferson","Abraham Lincoln","FDR"],u:"unit7"},
+  {q:"Divided government occurs when the President and Congress are from different parties — this often leads to what?",a:"Gridlock",w:["Bipartisanship","Constitutional crisis","Impeachment"],u:"unit7"},
+  {q:"The Office of Management and Budget helps the President do what?",a:"Prepare the federal budget",w:["Oversee the military","Enforce laws","Appoint judges"],u:"unit7"},
+  // The Judiciary
+  {q:"How many justices sit on the Supreme Court?",a:"9",w:["7","11","13"],u:"unit8"},
+  {q:"Supreme Court justices serve for how long?",a:"Life",w:["10 years","6 years","8 years"],u:"unit8"},
+  {q:"Original jurisdiction means a court does what?",a:"Hears a case first",w:["Reviews appeals","Has final say","Certifies elections"],u:"unit8"},
+  {q:"Appellate jurisdiction means a court does what?",a:"Reviews decisions of lower courts",w:["Hears cases first","Has original authority","Certifies elections"],u:"unit8"},
+  {q:"A writ of certiorari is issued when the Supreme Court agrees to do what?",a:"Hear a case",w:["Dismiss a case","Overrule a president","Pass a law"],u:"unit8"},
+  {q:"The 'rule of four' means how many justices must agree to hear a case?",a:"4",w:["5","3","6"],u:"unit8"},
+  {q:"A majority opinion represents the view of at least how many justices?",a:"5",w:["9","6","4"],u:"unit8"},
+  {q:"A dissenting opinion is written by justices who what?",a:"Disagree with the majority",w:["Agree with majority","Concur in part","Abstain from voting"],u:"unit8"},
+  {q:"A concurring opinion agrees with the outcome but for what reason?",a:"Different legal reasoning",w:["The same reasons","Political reasons","Future guidance"],u:"unit8"},
+  {q:"Stare decisis means courts should follow what?",a:"Precedent",w:["Statutes only","Executive orders","Public opinion"],u:"unit8"},
+  {q:"Judicial activism means judges are willing to do what?",a:"Overturn precedent and laws",w:["Follow all precedent","Defer to Congress","Avoid constitutional questions"],u:"unit8"},
+  {q:"Judicial restraint means judges prefer to do what?",a:"Uphold existing laws and precedent",w:["Overturn laws","Expand rights","Legislate from the bench"],u:"unit8"},
+  {q:"The Solicitor General represents whom before the Supreme Court?",a:"The federal government",w:["The President personally","Congress","Individual states"],u:"unit8"},
+  {q:"Amicus curiae briefs are filed by whom?",a:"Interested third parties",w:["Defendants only","Federal agencies only","Jurors"],u:"unit8"},
+  {q:"Which case ruled that the death penalty for minors is unconstitutional?",a:"Roper v. Simmons",w:["Furman v. Georgia","Gregg v. Georgia","Graham v. Florida"],u:"unit8"},
+  // Interest Groups & Media
+  {q:"Interest groups try to influence what?",a:"Government policy",w:["Election results only","Supreme Court only","Foreign policy only"],u:"unit9"},
+  {q:"A lobbyist tries to influence which branch most directly?",a:"Legislative",w:["Judicial","Electoral College","Military"],u:"unit9"},
+  {q:"The revolving door refers to what phenomenon?",a:"Officials moving between government and lobbying jobs",w:["Campaign fundraising cycles","Filibuster loopholes","Presidential pardons"],u:"unit9"},
+  {q:"Iron triangles consist of which three groups?",a:"Agency, committee, interest group",w:["Courts, Congress, President","Party, PAC, voter","Media, lobbyist, agency"],u:"unit9"},
+  {q:"Issue networks are more complex than iron triangles because they include what?",a:"Many more diverse participants",w:["Only government officials","Only private companies","Only foreign actors"],u:"unit9"},
+  {q:"Free rider problem means people benefit from interest groups without doing what?",a:"Contributing",w:["Voting","Lobbying","Running for office"],u:"unit9"},
+  {q:"Media is sometimes called the 'fourth estate' meaning it acts as what?",a:"A check on government",w:["A branch of government","An interest group","A political party"],u:"unit9"},
+  {q:"Yellow journalism is characterized by what?",a:"Sensationalist and exaggerated reporting",w:["Fact-based investigative journalism","Government-funded news","Anonymous sourcing only"],u:"unit9"},
+  {q:"Prior restraint means the government prevents publication of something when?",a:"Before it's published",w:["After it's published","In wartime only","With court approval"],u:"unit9"},
+  {q:"New York Times v. United States (Pentagon Papers) ruled against what?",a:"Prior restraint of the press",w:["Libel laws","Shield laws","Media ownership rules"],u:"unit9"},
+  // Public Policy & Bureaucracy
+  {q:"The iron law of oligarchy says large organizations tend toward what?",a:"Rule by a small elite",w:["Democratic decisions","Anarchy","Coalition building"],u:"unit9"},
+  {q:"Independent regulatory agencies are designed to be free from what?",a:"Presidential control",w:["Congressional oversight","Judicial review","Public input"],u:"unit9"},
+  {q:"The spoils system refers to giving government jobs based on what?",a:"Political loyalty",w:["Merit","Seniority","Competitive exams"],u:"unit9"},
+  {q:"The Pendleton Act of 1883 created what system?",a:"Civil service merit system",w:["Spoils system","Electoral college","Federal budget"],u:"unit9"},
+  {q:"Bureaucratic discretion means agencies can do what?",a:"Interpret and implement laws flexibly",w:["Override Congress","Ignore court orders","Set tax rates"],u:"unit9"},
+  {q:"A government corporation is different from a regular agency because it does what?",a:"Operates like a business and charges for services",w:["Is run by Congress","Has no budget","Cannot be abolished"],u:"unit9"},
+  {q:"Street-level bureaucrats interact most directly with whom?",a:"The public",w:["The President","Congress","The courts"],u:"unit9"},
+  {q:"Administrative law judges work within what branch?",a:"Executive",w:["Judicial","Legislative","No branch"],u:"unit9"},
+  {q:"The EPA is an example of what type of agency?",a:"Independent regulatory agency",w:["Cabinet department","Government corporation","Congressional agency"],u:"unit9"},
+  {q:"Congressional oversight of agencies happens through what mechanism?",a:"Committee hearings and budget control",w:["Executive orders","Judicial review","Referendums"],u:"unit9"},
+  // Civil Rights Movement & Policy
+  {q:"Title IX prohibits discrimination based on what in education?",a:"Sex",w:["Race","Religion","National origin"],u:"unit3"},
+  {q:"Affirmative action policies aim to address what?",a:"Historical discrimination",w:["Income inequality","Immigration","Environmental justice"],u:"unit3"},
+  {q:"The Civil Rights Act of 1964 prohibited discrimination based on what?",a:"Race, color, religion, sex, national origin",w:["Age and disability","Political affiliation","Economic status"],u:"unit3"},
+  {q:"De jure segregation means segregation by what?",a:"Law",w:["Custom","Economics","Geography"],u:"unit3"},
+  {q:"De facto segregation means segregation by what?",a:"Practice or custom",w:["Law","Court order","Constitution"],u:"unit3"},
+  {q:"Which Supreme Court case upheld affirmative action in university admissions in 2003?",a:"Grutter v. Bollinger",w:["Bakke v. UC","Fisher v. UT","Parents Involved v. Seattle"],u:"unit3"},
+  {q:"The Americans with Disabilities Act of 1990 protects people with disabilities from what?",a:"Discrimination in employment and public spaces",w:["Unfair taxation","Criminal prosecution","Military service requirements"],u:"unit3"},
+  {q:"Obergefell v. Hodges (2015) legalized what nationwide?",a:"Same-sex marriage",w:["Civil unions","Adoption by same-sex couples","Anti-discrimination laws"],u:"unit3"},
+  {q:"Lawrence v. Texas (2003) struck down laws against what?",a:"Same-sex intimacy",w:["Gay marriage","Transgender rights","Adoption"],u:"unit3"},
+  {q:"The 15th Amendment prohibited denying the vote based on what?",a:"Race",w:["Sex","Age","Income"],u:"unit3"},
+  // Constitutional Principles
+  {q:"Separation of powers divides government into how many branches?",a:"3",w:["2","4","5"],u:"unit1"},
+  {q:"Popular sovereignty means government power comes from whom?",a:"The people",w:["The courts","The president","The states"],u:"unit1"},
+  {q:"Limited government means the government can only do what?",a:"What the Constitution permits",w:["Whatever the majority wants","What the president decides","What courts approve"],u:"unit1"},
+  {q:"Republicanism in government means citizens elect whom?",a:"Representatives",w:["The president directly","Judges","Cabinet members"],u:"unit1"},
+  {q:"The principle of rule of law means no one is above what?",a:"The law",w:["The president","Congress","The courts"],u:"unit1"},
+  {q:"Which branch has the power of the purse?",a:"Congress",w:["President","Treasury","Fed"],u:"unit1"},
+  {q:"The elastic clause allows Congress to make laws that are what?",a:"Necessary and proper",w:["Popular and fair","Constitutional and limited","Bipartisan and balanced"],u:"unit1"},
+  {q:"A constitutional amendment requires ratification by how many states?",a:"3/4 of states",w:["2/3 of states","All states","Simple majority of states"],u:"unit1"},
+  {q:"Congress proposes amendments by a vote of what in both chambers?",a:"2/3",w:["3/4","Simple majority","Unanimous"],u:"unit1"},
+  {q:"Which president used executive orders most broadly during wartime?",a:"Abraham Lincoln",w:["FDR","George W. Bush","Woodrow Wilson"],u:"unit1"},
+  // More Civil Liberties
+  {q:"The right to an attorney was established in which case?",a:"Gideon v. Wainwright",w:["Miranda v. Arizona","Mapp v. Ohio","Powell v. Alabama"],u:"unit3"},
+  {q:"Katz v. United States established what standard?",a:"Reasonable expectation of privacy",w:["Probable cause","Stop and frisk","Good faith exception"],u:"unit3"},
+  {q:"Terry v. Ohio allows police to do what without a warrant?",a:"Stop and frisk based on reasonable suspicion",w:["Arrest on suspicion","Search a home","Access phone records"],u:"unit3"},
+  {q:"The establishment clause prohibits government from doing what?",a:"Establishing an official religion",w:["Regulating religion","Taxing churches","Funding religious groups"],u:"unit3"},
+  {q:"Near v. Minnesota (1931) struck down what?",a:"Prior restraint of the press",w:["Libel laws","School prayer","Obscenity laws"],u:"unit3"},
+  {q:"Texas v. Johnson (1989) protected what?",a:"Flag burning as symbolic speech",w:["Campaign spending","Anonymous speech","Commercial speech"],u:"unit3"},
+  {q:"Hate speech in the US is generally considered what?",a:"Protected under the 1st Amendment",w:["Illegal","Punishable by law","A federal crime"],u:"unit3"},
+  {q:"Which case ruled that obscene material is not protected speech?",a:"Miller v. California",w:["Roth v. United States","Chaplinsky v. New Hampshire","Snyder v. Phelps"],u:"unit3"},
+  {q:"The 2nd Amendment protects the right to do what?",a:"Keep and bear arms",w:["Form a militia only","Own property","Petition the government"],u:"unit3"},
+  {q:"DC v. Heller (2008) ruled that the 2nd Amendment protects what?",a:"Individual right to own guns",w:["Militia-only right","State-regulated right","Federal restriction"],u:"unit3"},
+  // More Elections & Voting
+  {q:"Incumbency advantage in elections includes what?",a:"Name recognition, franking, staff resources",w:["Campaign spending limits","Guaranteed reelection","Ballot order preference"],u:"unit5"},
+  {q:"Franking privilege allows members of Congress to do what?",a:"Send mail to constituents for free",w:["Park for free","Travel on government funds","Skip committee votes"],u:"unit5"},
+  {q:"Which type of election typically has the lowest voter turnout?",a:"Primary",w:["Presidential","Midterm","Gubernatorial"],u:"unit5"},
+  {q:"Motor voter law allows voter registration when doing what?",a:"Getting a driver's license",w:["Paying taxes","Applying for welfare","Enrolling in college"],u:"unit5"},
+  {q:"A safe seat is a congressional seat that is what?",a:"Almost always won by the same party",w:["Contested every election","Open to third parties","Elected by lottery"],u:"unit5"},
+  {q:"Swing states in presidential elections are important because they what?",a:"Could go to either major party",w:["Always determine outcomes","Have the most electoral votes","Always vote third party"],u:"unit5"},
+  {q:"The campaign finance law FECA stands for what?",a:"Federal Election Campaign Act",w:["Federal Electoral Commission Act","Financial Election Control Act","Fair Election Campaign Amendment"],u:"unit5"},
+  {q:"Super PACs differ from regular PACs because they can do what?",a:"Raise unlimited money but not coordinate with campaigns",w:["Donate directly to candidates","Buy TV time for candidates","Be run by foreign nationals"],u:"unit5"},
+  {q:"Dark money refers to political spending by whom?",a:"Nonprofits that don't disclose donors",w:["Foreign governments","Super PACs","Candidates themselves"],u:"unit5"},
+  {q:"An open seat election (no incumbent) tends to be what?",a:"More competitive",w:["Less competitive","Always won by Democrats","Always won by Republicans"],u:"unit5"},
+  // More Federalism & Policy
+  {q:"A mandate that requires states to do something with no federal funding is called what?",a:"Unfunded mandate",w:["Block grant","Categorical grant","Revenue sharing"],u:"unit4"},
+  {q:"New Federalism of the 1980s emphasized what?",a:"Returning power to states",w:["Expanding federal authority","Creating new agencies","International treaties"],u:"unit4"},
+  {q:"Interstate compacts are agreements between what?",a:"Two or more states",w:["States and federal government","States and foreign countries","Cities and counties"],u:"unit4"},
+  {q:"The Privileges and Immunities Clause prevents states from discriminating against whom?",a:"Citizens of other states",w:["Foreigners","Federal employees","Prisoners"],u:"unit4"},
+  {q:"Preemption occurs when federal law does what to state law?",a:"Overrides it",w:["Supplements it","Requests it","Ignores it"],u:"unit4"},
+  {q:"Fiscal federalism refers to the use of what to influence states?",a:"Federal grants and funding",w:["Military force","Executive orders","Constitutional amendments"],u:"unit4"},
+  {q:"Which amendment gave DC residents electoral votes?",a:"23rd",w:["22nd","24th","25th"],u:"unit4"},
+  {q:"The Articles of Confederation created a government that was too what?",a:"Weak",w:["Strong","Centralized","Democratic"],u:"unit4"},
+  {q:"Shays' Rebellion showed the weakness of what?",a:"The Articles of Confederation",w:["The Constitution","State governments","The Supreme Court"],u:"unit4"},
+  {q:"The Great Compromise created what arrangement in Congress?",a:"Bicameral legislature with proportional House and equal Senate",w:["Unicameral legislature","All states equal in both chambers","Proportional Senate"],u:"unit4"},
+  // More Branches & Powers
+  {q:"The Three-Fifths Compromise counted enslaved people as what fraction for representation?",a:"3/5",w:["1/2","1/4","Full person"],u:"unit2"},
+  {q:"Which case ruled that Congress cannot ban handguns in schools under commerce clause?",a:"US v. Lopez",w:["Wickard v. Filburn","Gibbons v. Ogden","Heart of Atlanta Motel v. US"],u:"unit2"},
+  {q:"Gibbons v. Ogden (1824) expanded whose power to regulate commerce?",a:"Congress",w:["States","President","Courts"],u:"unit2"},
+  {q:"The President's power to recognize foreign governments is an example of what?",a:"Inherent executive power",w:["Delegated power","Implied power","Concurrent power"],u:"unit2"},
+  {q:"An executive agreement differs from a treaty because it requires what?",a:"No Senate approval",w:["Senate approval","House approval","2/3 vote"],u:"unit2"},
+  {q:"The Senate confirms which presidential appointments?",a:"Cabinet secretaries and federal judges",w:["White House staff","NSC members","Campaign staff"],u:"unit2"},
+  {q:"Which branch controls the budget appropriations?",a:"Congress",w:["OMB","President","Treasury"],u:"unit2"},
+  {q:"Line-item veto was ruled unconstitutional because it violated what?",a:"Separation of powers",w:["Due process","Equal protection","Free speech"],u:"unit2"},
+  {q:"Youngstown Sheet & Tube v. Sawyer limited what?",a:"Presidential power to seize private property",w:["Congressional power","Judicial review","State power"],u:"unit2"},
+  {q:"The President can receive foreign ambassadors — this is an example of what power?",a:"Diplomatic recognition",w:["Military command","Treaty making","Legislative veto"],u:"unit2"},
+  // Political Culture & Public Opinion
+  {q:"Political socialization refers to how people develop their what?",a:"Political beliefs and values",w:["Voting registration","Party affiliation","Tax status"],u:"unit9"},
+  {q:"The most influential agent of political socialization is typically what?",a:"Family",w:["School","Media","Peers"],u:"unit9"},
+  {q:"A political ideology is a coherent set of what?",a:"Political beliefs and values",w:["Party rules","Election laws","Constitutional amendments"],u:"unit9"},
+  {q:"Liberalism in the US generally favors what role for government?",a:"Active role in the economy and social programs",w:["Minimal government","States' rights emphasis","Deregulation"],u:"unit9"},
+  {q:"Conservatism in the US generally favors what?",a:"Limited government and traditional values",w:["Expanded social programs","Strong regulation","Progressive taxes"],u:"unit9"},
+  {q:"A political poll measures what?",a:"Public opinion",w:["Voter turnout","Election outcomes","Campaign spending"],u:"unit9"},
+  {q:"Sampling error in polls refers to what?",a:"Difference between sample and actual population",w:["Question bias","Voter suppression","Media influence"],u:"unit9"},
+  {q:"A push poll is designed to do what?",a:"Influence rather than measure opinion",w:["Gather accurate data","Track trends","Inform voters neutrally"],u:"unit9"},
+  {q:"The gender gap in US politics refers to what?",a:"Differences in political views between men and women",w:["Pay inequality","Voting access","Candidate eligibility"],u:"unit9"},
+  {q:"Dealignment refers to what trend?",a:"Voters identifying less with major parties",w:["Voters switching parties","Third parties growing","New parties forming"],u:"unit9"},
+  // More Amendments
+  {q:"Which amendment banned the poll tax in federal elections?",a:"24th",w:["15th","19th","26th"],u:"unit1"},
+  {q:"The 17th Amendment changed Senate elections to what?",a:"Direct popular vote",w:["Electoral college","State legislature appointment","Presidential appointment"],u:"unit1"},
+  {q:"The 12th Amendment changed how the President and Vice President are elected how?",a:"As a ticket, separately",w:["By Congress","By popular vote","By the Senate"],u:"unit1"},
+  {q:"The 20th Amendment changed the date of presidential inauguration to what?",a:"January 20",w:["March 4","January 1","December 15"],u:"unit1"},
+  {q:"The 27th Amendment deals with what?",a:"Congressional pay raises",w:["Term limits","Presidential succession","Balanced budget"],u:"unit1"},
+  {q:"Which amendment established Prohibition?",a:"18th",w:["17th","19th","21st"],u:"unit1"},
+  {q:"Which amendment repealed Prohibition?",a:"21st",w:["20th","22nd","19th"],u:"unit1"},
+  {q:"The 16th Amendment allowed the federal government to do what?",a:"Collect income taxes",w:["Create a national bank","Regulate interstate commerce","Draft citizens"],u:"unit1"},
+  {q:"The 13th, 14th, and 15th Amendments are collectively called what?",a:"Reconstruction Amendments",w:["Progressive Amendments","Civil War Amendments","Freedom Amendments"],u:"unit1"},
+  {q:"The 14th Amendment's due process clause has been used to do what to states?",a:"Apply Bill of Rights protections",w:["Override state laws entirely","Create new rights","Limit federal power"],u:"unit1"},
+  // Landmark Cases
+  {q:"Baker v. Carr (1962) established the principle of what?",a:"One person, one vote",w:["Judicial review","Separation of church and state","Executive privilege"],u:"unit3"},
+  {q:"Reynolds v. Sims required state legislative districts to be what?",a:"Equal in population",w:["Equal in land area","Racially balanced","Economically equal"],u:"unit3"},
+  {q:"Engel v. Vitale (1962) banned what?",a:"State-sponsored prayer in schools",w:["Teaching of evolution","Bible distribution","Moment of silence"],u:"unit3"},
+  {q:"Abington School District v. Schempp banned what?",a:"Bible readings in public schools",w:["Prayer in school","Religious clubs","Posting Ten Commandments"],u:"unit3"},
+  {q:"Wisconsin v. Yoder ruled that Amish parents could do what?",a:"Exempt children from compulsory high school attendance",w:["Homeschool freely","Refuse vaccinations","Avoid taxes"],u:"unit3"},
+  {q:"Employment Division v. Smith limited which religious freedom?",a:"Right to use illegal drugs in religious ceremonies",w:["Right to refuse military service","Right to wear religious clothing","Right to proselytize"],u:"unit3"},
+  {q:"Shelby County v. Holder (2013) struck down part of which law?",a:"Voting Rights Act of 1965",w:["Civil Rights Act of 1964","Americans with Disabilities Act","Motor Voter Act"],u:"unit3"},
+  {q:"Citizens United ruled that restrictions on independent campaign expenditures violate what?",a:"First Amendment",w:["Fourteenth Amendment","Second Amendment","Tenth Amendment"],u:"unit3"},
+  {q:"Bush v. Gore (2000) stopped what?",a:"Florida recount in presidential election",w:["Campaign finance reform","Congressional redistricting","Senate filibuster"],u:"unit3"},
+  {q:"Korematsu v. United States upheld what?",a:"Japanese American internment",w:["School segregation","Military tribunals","Alien registration"],u:"unit3"},
+  // Final stretch
+  {q:"Which model of representation means elected officials act as the people direct?",a:"Delegate model",w:["Trustee model","Politico model","Burkean model"],u:"unit9"},
+  {q:"The trustee model of representation means officials do what?",a:"Act on their own best judgment",w:["Follow voter wishes exactly","Follow party orders","Follow judicial precedent"],u:"unit9"},
+  {q:"Which interest group theory says many competing groups balance each other?",a:"Pluralism",w:["Elitism","Majoritarianism","Iron triangle theory"],u:"unit9"},
+  {q:"Elite theory argues that power is held by whom?",a:"A small, wealthy class",w:["The majority","Elected officials","Interest groups equally"],u:"unit9"},
+  {q:"Hyperpluralism argues that too many groups causes what?",a:"Gridlock and ineffective government",w:["Stable democracy","Strong executive","Judicial activism"],u:"unit9"},
+  {q:"The FEC enforces what type of laws?",a:"Campaign finance laws",w:["Tax laws","Trade laws","Immigration laws"],u:"unit9"},
+  {q:"The two-party system is reinforced by what type of elections?",a:"Single-member plurality (winner-take-all)",w:["Proportional representation","Run-off elections","Ranked choice voting"],u:"unit9"},
+  {q:"Political parties perform which function at the national level?",a:"Nominate candidates and coordinate government",w:["Run agencies","Enforce laws","Set tax rates"],u:"unit9"},
+  {q:"Realignment occurs when large groups of voters do what?",a:"Switch their party allegiance",w:["Stop voting","Register as independents","Move to new districts"],u:"unit9"},
+  {q:"The Critical Election of 1932 caused what realignment?",a:"Democrats became dominant due to New Deal coalition",w:["Republicans dominated","Third parties rose","Turnout dropped sharply"],u:"unit9"},
+];
+
+// ─────────── GAME STATE ───────────
+let gameMode = null;
+let score = 0, coins = 0, streak = 0;
+let hints = 0, shields = 0, speedBoost = false, speedBoostTimer = 0;
+let currentQ = null, correctGateIdx = 0;
+let answered = false, answerResult = null;
+let answerTimer = 0;
+let eliminatedGates = [];
+let usedQuestions = new Set();
+let questionQueue = [];
+
+// Car state
+let carX = 0;
+let carSpeed = 0;
+let carLateralV = 0;
+let MAX_SPEED = 12;
+let gateZ = 350;
+const GATE_SPACING = 400;
+const ROAD_HALF = 320;
+const NUM_GATES = 4;
+const GATE_POSITIONS = [-270, -90, 90, 270];
+
+const keys = { left:false, right:false, gas:false, brake:false };
+
+// ─────────── CANVAS & CTX ───────────
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─────────── KEYBOARD ───────────
+window.addEventListener('keydown', e => {
+  if(e.key==='ArrowLeft'||e.key==='a') keys.left=true;
+  if(e.key==='ArrowRight'||e.key==='d') keys.right=true;
+  if(e.key==='ArrowUp'||e.key==='w') keys.gas=true;
+  if(e.key==='ArrowDown'||e.key==='s') keys.brake=true;
+});
+window.addEventListener('keyup', e => {
+  if(e.key==='ArrowLeft'||e.key==='a') keys.left=false;
+  if(e.key==='ArrowRight'||e.key==='d') keys.right=false;
+  if(e.key==='ArrowUp'||e.key==='w') keys.gas=false;
+  if(e.key==='ArrowDown'||e.key==='s') keys.brake=false;
+});
+
+// ─────────── QUESTION LOGIC ───────────
+function getNextQuestion() {
+  if(questionQueue.length === 0) {
+    let pool = activeQuestionPool.filter(q => !usedQuestions.has(q));
+    if(pool.length === 0) { usedQuestions.clear(); pool = [...activeQuestionPool]; }
+    for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]; }
+    questionQueue = pool.slice(0, Math.min(10, pool.length));
+  }
+  const q = questionQueue.shift();
+  usedQuestions.add(q);
+  return q;
+}
+
+function loadQuestion() {
+  answered = false;
+  eliminatedGates = [];
+  answerResult = null;
+  const qData = getNextQuestion();
+  const answers = [...qData.w];
+  // Insert correct answer at random position
+  correctGateIdx = Math.floor(Math.random()*4);
+  answers.splice(correctGateIdx, 0, qData.a);
+  if(answers.length > 4) answers.splice(5,1);
+  currentQ = { question: qData.q, answers: answers.slice(0,4), correct: correctGateIdx };
+  document.getElementById('questionText').textContent = qData.q;
+}
+
+// ─────────── SHOP ───────────
+function openShop() { document.getElementById('shopOverlay').style.display='flex'; }
+function closeShop() { document.getElementById('shopOverlay').style.display='none'; }
+function buyHint() {
+  if(coins<30){showMsg('Need 30 🪙');return;}
+  coins-=30; hints++; updateUI(); closeShop();
+  showMsg('💡 Hint ready!');
+}
+function buySpeed() {
+  if(coins<50){showMsg('Need 50 🪙');return;}
+  coins-=50; speedBoost=true; speedBoostTimer=1800; updateUI(); closeShop();
+  showMsg('⚡ Speed Boost!');
+}
+function buyShield() {
+  if(coins<40){showMsg('Need 40 🪙');return;}
+  coins-=40; shields++; updateUI(); closeShop();
+  showMsg('🛡 Shield ready!');
+}
+function showMsg(msg) {
+  const h = document.getElementById('hintBox');
+  h.textContent=msg; h.style.display='block';
+  setTimeout(()=>h.style.display='none',2000);
+}
+
+// Hint use (tap H or hint button)
+window.addEventListener('keydown', e => {
+  if(e.key==='h'||e.key==='H') useHint();
+});
+function useHint() {
+  if(hints<=0||!currentQ||eliminatedGates.length>=2) return;
+  hints--;
+  let wrongOnes = [];
+  for(let i=0;i<4;i++) if(i!==currentQ.correct&&!eliminatedGates.includes(i)) wrongOnes.push(i);
+  while(eliminatedGates.length<2 && wrongOnes.length>0) {
+    const pick = wrongOnes.splice(Math.floor(Math.random()*wrongOnes.length),1)[0];
+    eliminatedGates.push(pick);
+  }
+  updateUI();
+}
+
+// ─────────── UPDATE UI ───────────
+function updateUI() {
+  document.getElementById('scoreBox').textContent = `⭐ ${score}`;
+  document.getElementById('coinsBox').textContent = `🪙 ${coins}`;
+  document.getElementById('streakBox').textContent = `🔥 ${streak}`;
+}
+
+// ─────────── FEEDBACK ───────────
+// ─────────── CHARACTER FLASH (waifu.im API - CORS enabled) ───────────
+// We preload a pool of real anime images at game start using waifu.im's free CORS API
+// Tags available: zero-two, maid, waifu, uniform, etc.
+
+const FLASH_POOL = []; // will hold preloaded Image objects
+let flashPoolReady = false;
+
+async function preloadFlashImages() {
+  const urls = [];
+
+  // Source 1: waifu.im - CORS enabled, tag-based
+  const waifuImTags = ['zero-two', 'waifu', 'maid', 'uniform', 'oppai'];
+  await Promise.allSettled(waifuImTags.map(async tag => {
+    try {
+      const r = await fetch(`https://api.waifu.im/search?included_tags=${tag}&limit=4&is_nsfw=false`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const d = await r.json();
+      if (d.images) d.images.forEach(img => urls.push(img.url));
+    } catch(e) {}
+  }));
+
+  // Source 2: nekos.best - CORS enabled, no auth, clean anime art
+  const nekosTags = ['neko', 'waifu', 'kitsune', 'husbando'];
+  await Promise.allSettled(nekosTags.map(async tag => {
+    try {
+      const r = await fetch(`https://nekos.best/api/v2/${tag}?amount=3`);
+      const d = await r.json();
+      if (d.results) d.results.forEach(img => urls.push(img.url));
+    } catch(e) {}
+  }));
+
+  // Source 3: waifu.pics - simple fallback
+  const waifuPicsCats = ['waifu', 'neko', 'shinobu', 'megumin'];
+  await Promise.allSettled(waifuPicsCats.map(async cat => {
+    try {
+      const r = await fetch(`https://api.waifu.pics/sfw/${cat}`);
+      const d = await r.json();
+      if (d.url) urls.push(d.url);
+    } catch(e) {}
+  }));
+
+  // Deduplicate and preload all as Image objects
+  const unique = [...new Set(urls)];
+  console.log(`Fetched ${unique.length} image URLs, preloading...`);
+
+  await Promise.allSettled(unique.map(url => new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { FLASH_POOL.push(img); resolve(); };
+    img.onerror = resolve; // skip broken ones silently
+    img.src = url;
+  })));
+
+  flashPoolReady = FLASH_POOL.length > 0;
+  console.log(`Flash pool ready: ${FLASH_POOL.length} images loaded`);
+}
+
+// Kick off preload immediately (runs in background)
+preloadFlashImages();
+
+function showCharFlash() {
+  if (!flashPoolReady || FLASH_POOL.length === 0) return;
+  const overlay = document.getElementById('charFlash');
+  const imgEl   = document.getElementById('charFlashImg');
+  const pick = FLASH_POOL[Math.floor(Math.random() * FLASH_POOL.length)];
+  imgEl.src = pick.src;
+  overlay.style.display = 'flex';
+  setTimeout(() => { overlay.style.display = 'none'; }, 130);
+}
+
+function showFeedback(correct) {
+  const el = document.getElementById('feedback');
+  el.textContent = correct ? '✅ CORRECT!' : '❌ WRONG!';
+  el.style.color = correct ? '#44ff88' : '#ff4444';
+  el.style.opacity = '1';
+  setTimeout(()=>el.style.opacity='0', 1200);
+  if (correct && gameMode !== 'serious') showCharFlash();
+}
+
+// ─────────── CAR PHYSICS ───────────
+function updateCar() {
+  if(!gameMode) return;
+
+  const accel = speedBoost ? 0.9 : 0.6;
+  const baseMax = speedBoost ? MAX_SPEED*1.5 : MAX_SPEED;
+
+  if(gameMode==='free' || gameMode==='serious') {
+    if(keys.gas) carSpeed = Math.min(carSpeed + accel, baseMax);
+    else if(keys.brake) carSpeed = Math.max(carSpeed - 0.8, -4);
+    else carSpeed *= 0.97;
+  } else if(gameMode==='forward') {
+    if(keys.brake) carSpeed = Math.max(carSpeed - 0.5, 2);
+    else carSpeed = Math.min(carSpeed + 0.15, baseMax);
+  } else if(gameMode==='speed') {
+    const bonus = Math.min(streak * 0.5, 8);
+    if(keys.brake) carSpeed = Math.max(carSpeed - 0.4, 3);
+    else carSpeed = Math.min(carSpeed + 0.08 + bonus*0.01, baseMax + bonus);
+  }
+
+  if(keys.left) carLateralV = Math.max(carLateralV - 1.2, -10);
+  else if(keys.right) carLateralV = Math.min(carLateralV + 1.2, 10);
+  else carLateralV *= 0.85;
+
+  carX += carLateralV;
+  carX = Math.max(-ROAD_HALF+30, Math.min(ROAD_HALF-30, carX));
+
+  // Move gates toward camera
+  gateZ -= carSpeed;
+  if(speedBoost && speedBoostTimer>0) speedBoostTimer--;
+  if(speedBoostTimer<=0) speedBoost=false;
+
+  // Answer check
+  if(!answered && gateZ < 20) {
+    // Find which gate car is closest to
+    let closestGate = 0, minDist = Infinity;
+    for(let i=0;i<4;i++) {
+      const gx = GATE_POSITIONS[i];
+      const d = Math.abs(carX - gx);
+      if(d<minDist){minDist=d;closestGate=i;}
+    }
+    if(minDist < 100) {
+      answered = true;
+      if(closestGate===currentQ.correct) {
+        // Correct
+        answerResult='correct';
+        streak++;
+        score += 10 + streak*2;
+        coins += 5 + Math.floor(streak/3)*2;
+        showFeedback(true);
+      } else {
+        // Wrong
+        if(shields>0){
+          shields--;
+          answerResult='shielded';
+          showMsg('🛡 Shield used!');
+        } else {
+          answerResult='wrong';
+          streak=0;
+          score=Math.max(0,score-5);
+          showFeedback(false);
+        }
+      }
+      updateUI();
+      setTimeout(()=>{
+        gateZ = 400;
+        loadQuestion();
+      }, 1500);
+    }
+  }
+
+  if(gateZ < -100) {
+    gateZ = 400;
+    if(!answered) { streak=0; updateUI(); }
+    loadQuestion();
+  }
+
+  // Speed bar
+  const pct = (Math.abs(carSpeed)/MAX_SPEED)*100;
+  document.getElementById('speedFill').style.height = Math.min(pct,100)+'%';
+}
+
+// ─────────── 3D PROJECTION ───────────
+const CAM_HEIGHT = 90;
+const CAM_DIST = 280;
+const FOCAL = 320;
+
+function project(wx, wy, wz) {
+  const cx = canvas.width/2;
+  const cy = canvas.height * 0.62;
+  const dz = wz + CAM_DIST;
+  if(dz <= 0) return null;
+  const sx = cx + (wx - carX) * FOCAL / dz;
+  const sy = cy - (wy - CAM_HEIGHT) * FOCAL / dz;
+  const scale = FOCAL / dz;
+  return { x:sx, y:sy, scale };
+}
+
+// ─────────── DRAW SKY ───────────
+function drawSky() {
+  const W=canvas.width, H=canvas.height;
+  const grad = ctx.createLinearGradient(0,0,0,H*0.65);
+  grad.addColorStop(0,'#4fc3f7');
+  grad.addColorStop(0.5,'#87ceeb');
+  grad.addColorStop(1,'#b0e0ff');
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,W,H);
+
+  // Sun
+  const sunX=W*0.78, sunY=H*0.12;
+  const sunGrad=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,80);
+  sunGrad.addColorStop(0,'rgba(255,255,200,1)');
+  sunGrad.addColorStop(0.3,'rgba(255,240,100,0.8)');
+  sunGrad.addColorStop(1,'rgba(255,240,100,0)');
+  ctx.fillStyle=sunGrad;
+  ctx.beginPath();ctx.arc(sunX,sunY,80,0,Math.PI*2);ctx.fill();
+
+  // Clouds
+  drawCloud(ctx, W*0.12, H*0.08, 1.2);
+  drawCloud(ctx, W*0.4, H*0.05, 0.9);
+  drawCloud(ctx, W*0.65, H*0.12, 1.5);
+  drawCloud(ctx, W*0.85, H*0.07, 1.0);
+
+  // Serious mode: desaturate the sky with a dark overlay
+  if (gameMode === 'serious') {
+    ctx.fillStyle = 'rgba(10,12,20,0.55)';
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
+function drawCloud(ctx, x, y, scale) {
+  ctx.fillStyle='rgba(255,255,255,0.9)';
+  const r=35*scale;
+  [[0,0,r],[r*0.8,r*0.2,r*0.75],[r*1.6,0,r*0.85],[-r*0.8,r*0.1,r*0.7]].forEach(([dx,dy,cr])=>{
+    ctx.beginPath();ctx.arc(x+dx,y+dy,cr,0,Math.PI*2);ctx.fill();
+  });
+}
+
+// ─────────── DRAW ROAD ───────────
+function drawRoad() {
+  const W=canvas.width, H=canvas.height;
+  const horizonY = H*0.42;
+  const cx = W/2 - carX*(FOCAL/(CAM_DIST))*0.15;
+
+  // Road surface
+  const roadGrad=ctx.createLinearGradient(0,horizonY,0,H);
+  roadGrad.addColorStop(0,'#6b7280');
+  roadGrad.addColorStop(0.4,'#9ca3af');
+  roadGrad.addColorStop(1,'#d1d5db');
+  ctx.fillStyle=roadGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx-4, horizonY);
+  ctx.lineTo(cx+4, horizonY);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Road edges
+  ctx.strokeStyle='rgba(255,255,255,0.6)';
+  ctx.lineWidth=3;
+  ctx.setLineDash([]);
+  // Left edge
+  ctx.beginPath();
+  const lx0=cx-2, lx1=-W*0.3;
+  ctx.moveTo(lx0,horizonY); ctx.lineTo(lx1,H); ctx.stroke();
+  // Right edge
+  ctx.beginPath();
+  ctx.moveTo(cx+2,horizonY); ctx.lineTo(W+W*0.3,H); ctx.stroke();
+
+  // Lane markings
+  ctx.strokeStyle='rgba(255,255,255,0.5)';
+  ctx.lineWidth=2;
+  ctx.setLineDash([18,14]);
+  for(let lane=-1;lane<=1;lane++){
+    if(lane===0) continue;
+    const off=lane*120;
+    const p0=project(off,0,500);
+    const p1=project(off,0,0);
+    if(!p0||!p1) continue;
+    ctx.beginPath();
+    ctx.moveTo(p0.x,p0.y);
+    ctx.lineTo(p1.x,p1.y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Horizon glow
+  const hGrad=ctx.createLinearGradient(0,horizonY-20,0,horizonY+40);
+  hGrad.addColorStop(0,'rgba(200,230,255,0)');
+  hGrad.addColorStop(0.5,'rgba(200,220,255,0.35)');
+  hGrad.addColorStop(1,'rgba(180,210,255,0)');
+  ctx.fillStyle=hGrad;
+  ctx.fillRect(0,horizonY-20,W,60);
+}
+
+// ─────────── DRAW GATES ───────────
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(' ');
+  let lines = [], line='';
+  for(let w of words){
+    const test = line ? line+' '+w : w;
+    if(ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line); line=w;
+    } else line=test;
+  }
+  if(line) lines.push(line);
+  return lines;
+}
+
+function drawGates() {
+  if(!currentQ) return;
+  const z = gateZ;
+  const gateH = 120;
+  const gateW = 110;
+
+  for(let i=0;i<4;i++){
+    const gx = GATE_POSITIONS[i];
+    const isEliminated = eliminatedGates.includes(i);
+    const isCorrect = (i===currentQ.correct);
+    const isWrong = answered && !isCorrect && answerResult==='wrong' && i===currentQ.correct-1; // unused
+
+    const tl=project(gx-gateW/2, gateH, z);
+    const tr=project(gx+gateW/2, gateH, z);
+    const bl=project(gx-gateW/2, 0, z);
+    const br=project(gx+gateW/2, 0, z);
+    if(!tl||!tr||!bl||!br) continue;
+
+    // Gate color
+    let color, glow;
+    if(answered && isCorrect) { color='rgba(50,255,120,0.25)'; glow='#44ff88'; }
+    else if(answered && !isCorrect) { color='rgba(255,60,60,0.15)'; glow='#ff4444'; }
+    else if(isEliminated) { color='rgba(80,80,80,0.15)'; glow='rgba(120,120,120,0.4)'; }
+    else if(gameMode === 'serious') {
+      const hues=['rgba(180,190,220,0.12)','rgba(160,180,210,0.12)','rgba(170,185,215,0.12)','rgba(155,175,205,0.12)'];
+      const glows=['#8899bb','#7788aa','#8899bb','#7788aa'];
+      color=hues[i]; glow=glows[i];
+    } else {
+      const hues=['rgba(80,150,255,0.18)','rgba(180,80,255,0.18)','rgba(255,160,30,0.18)','rgba(30,220,200,0.18)'];
+      const glows=['#5599ff','#cc44ff','#ffaa22','#22ddcc'];
+      color=hues[i]; glow=glows[i];
+    }
+
+    // Draw gate frame
+    ctx.save();
+    ctx.shadowColor=glow;
+    ctx.shadowBlur=18;
+    ctx.strokeStyle=glow;
+    ctx.lineWidth=Math.max(1.5, tl.scale*4);
+
+    // Top bar
+    ctx.beginPath(); ctx.moveTo(tl.x,tl.y); ctx.lineTo(tr.x,tr.y); ctx.stroke();
+    // Left post
+    ctx.beginPath(); ctx.moveTo(tl.x,tl.y); ctx.lineTo(bl.x,bl.y); ctx.stroke();
+    // Right post
+    ctx.beginPath(); ctx.moveTo(tr.x,tr.y); ctx.lineTo(br.x,br.y); ctx.stroke();
+    // Floor bar
+    ctx.beginPath(); ctx.moveTo(bl.x,bl.y); ctx.lineTo(br.x,br.y); ctx.stroke();
+
+    // Fill
+    ctx.shadowBlur=0;
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(tl.x,tl.y); ctx.lineTo(tr.x,tr.y);
+    ctx.lineTo(br.x,br.y); ctx.lineTo(bl.x,bl.y);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // Answer text
+    if(!isEliminated) {
+      const midX = (tl.x+tr.x)/2;
+      const midY = (tl.y+bl.y)/2;
+      const gWidth = Math.abs(tr.x - tl.x);
+      const gHeight = Math.abs(bl.y - tl.y);
+      const fontSize = Math.max(9, Math.min(18, tl.scale*30));
+
+      ctx.save();
+      ctx.font=`bold ${fontSize}px 'Segoe UI', sans-serif`;
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+
+      const maxTW = gWidth * 0.85;
+      const lines = wrapText(ctx, currentQ.answers[i], maxTW);
+      const lineH = fontSize * 1.25;
+      const totalH = lines.length * lineH;
+      const startY = midY - totalH/2 + lineH/2;
+
+      lines.forEach((line, li)=>{
+        const ly = startY + li * lineH;
+        // Clamp within gate
+        if(ly < tl.y || ly > bl.y) return;
+        ctx.shadowColor='rgba(0,0,0,0.9)';
+        ctx.shadowBlur=4;
+        ctx.fillStyle='rgba(0,0,0,0.7)';
+        const tw=ctx.measureText(line).width;
+        ctx.fillRect(midX-tw/2-3, ly-fontSize/2-2, tw+6, fontSize+4);
+        ctx.shadowBlur=0;
+        ctx.fillStyle=answered?(isCorrect?'#44ff88':'#ffffff'):'#ffffff';
+        ctx.fillText(line, midX, ly);
+      });
+      ctx.restore();
+    } else {
+      // Eliminated X
+      const midX=(tl.x+tr.x)/2, midY=(tl.y+bl.y)/2;
+      const fontSize=Math.max(10,Math.min(20,tl.scale*28));
+      ctx.save();
+      ctx.font=`bold ${fontSize}px sans-serif`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(180,180,180,0.6)';
+      ctx.fillText('✕', midX, midY);
+      ctx.restore();
+    }
+  }
+}
+
+// ─────────── DRAW CAR ───────────
+function drawCar() {
+  const W=canvas.width, H=canvas.height;
+  const carScreenX = W/2;
+  const carScreenY = H*0.75;
+
+  const bodyW=62, bodyH=32, roofW=42, roofH=20;
+  const x=carScreenX, y=carScreenY;
+
+  ctx.save();
+  ctx.translate(x,y);
+
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0,bodyH/2+4, bodyW*0.6, 8, 0,0,Math.PI*2);
+  ctx.fill();
+
+  // Body
+  const bodyGrad=ctx.createLinearGradient(0,-bodyH,0,bodyH);
+  bodyGrad.addColorStop(0,'#e8f4ff');
+  bodyGrad.addColorStop(0.5,'#2563eb');
+  bodyGrad.addColorStop(1,'#1e3a8a');
+  ctx.fillStyle=bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(-bodyW/2,-bodyH/2,bodyW,bodyH,6);
+  ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,0.3)'; ctx.lineWidth=1;
+  ctx.stroke();
+
+  // Roof
+  const roofGrad=ctx.createLinearGradient(0,-bodyH/2-roofH,0,-bodyH/2);
+  roofGrad.addColorStop(0,'#1d4ed8');
+  roofGrad.addColorStop(1,'#2563eb');
+  ctx.fillStyle=roofGrad;
+  ctx.beginPath();
+  ctx.roundRect(-roofW/2,-bodyH/2-roofH,roofW,roofH+4,5);
+  ctx.fill();
+
+  // Windows
+  ctx.fillStyle='rgba(180,230,255,0.7)';
+  ctx.fillRect(-roofW/2+3,-bodyH/2-roofH+3,roofW*0.42,roofH-6);
+  ctx.fillRect(roofW*0.08,-bodyH/2-roofH+3,roofW*0.4,roofH-6);
+
+  // Headlights
+  ctx.fillStyle='rgba(255,255,180,0.9)';
+  ctx.beginPath(); ctx.ellipse(bodyW/2-4,-4,6,4,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(bodyW/2-4,4,6,4,0,0,Math.PI*2); ctx.fill();
+
+  // Taillights
+  ctx.fillStyle='rgba(255,80,80,0.9)';
+  ctx.beginPath(); ctx.ellipse(-bodyW/2+4,-4,5,3,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-bodyW/2+4,4,5,3,0,0,Math.PI*2); ctx.fill();
+
+  // Wheels
+  const wheels=[[-bodyW*0.3, bodyH/2],[bodyW*0.3,bodyH/2]];
+  wheels.forEach(([wx,wy])=>{
+    ctx.fillStyle='#1f2937';
+    ctx.beginPath(); ctx.ellipse(wx,wy,10,6,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#6b7280';
+    ctx.beginPath(); ctx.ellipse(wx,wy,6,3.5,0,0,Math.PI*2); ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+// ─────────── FLOATING PLATFORM ───────────
+function drawPlatform() {
+  // Draw a floating platform edge at the horizon
+  const W=canvas.width, H=canvas.height;
+  const horizonY=H*0.42;
+
+  // Platform edge
+  const edgeGrad=ctx.createLinearGradient(0,horizonY+30,0,horizonY+60);
+  edgeGrad.addColorStop(0,'rgba(200,200,220,0.9)');
+  edgeGrad.addColorStop(1,'rgba(150,160,180,0.4)');
+  ctx.fillStyle=edgeGrad;
+  ctx.beginPath();
+  ctx.moveTo(W*0.05,horizonY+30);
+  ctx.lineTo(W*0.95,horizonY+30);
+  ctx.lineTo(W,horizonY+55);
+  ctx.lineTo(0,horizonY+55);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cloud wisps below platform
+  ctx.fillStyle='rgba(255,255,255,0.25)';
+  for(let i=0;i<6;i++){
+    const bx=W*(0.1+i*0.15), by=horizonY+60+i%2*10;
+    ctx.beginPath();ctx.ellipse(bx,by,40+i*5,10,0,0,Math.PI*2);ctx.fill();
+  }
+}
+
+// ─────────── MAIN LOOP ───────────
+let lastTime=0;
+function loop(ts) {
+  if(!gameMode){requestAnimationFrame(loop);return;}
+  const dt=Math.min((ts-lastTime)/16.67,3);lastTime=ts;
+
+  updateCar();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawSky();
+  drawPlatform();
+  drawRoad();
+  drawGates();
+  drawCar();
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ─────────── START GAME ───────────
+// ─────────── UNIT SELECTOR LOGIC ───────────
+let pendingMode = null;
+let selectedUnits = new Set();
+let activeQuestionPool = QUESTIONS; // filtered by selected units
+
+function goToUnitSelect(mode) {
+  pendingMode = mode;
+  document.getElementById('modeSelect').style.display = 'none';
+  document.getElementById('unitSelect').style.display = 'flex';
+  // Reset selections
+  selectedUnits.clear();
+  document.querySelectorAll('.unitBtn').forEach(b => b.classList.remove('selected'));
+  updateUnitConfirm();
+}
+
+function toggleUnit(unit, btn) {
+  if (unit === 'unit10') {
+    // "Everything" — select all
+    selectAllUnits();
+    return;
+  }
+  if (selectedUnits.has(unit)) {
+    selectedUnits.delete(unit);
+    btn.classList.remove('selected');
+  } else {
+    selectedUnits.add(unit);
+    btn.classList.add('selected');
+  }
+  updateUnitConfirm();
+}
+
+function selectAllUnits() {
+  selectedUnits = new Set(['unit1','unit2','unit3','unit4','unit5','unit6','unit7','unit8','unit9']);
+  document.querySelectorAll('.unitBtn').forEach(b => {
+    if (b.dataset.unit !== 'unit10') b.classList.add('selected');
+    else b.classList.remove('selected');
+  });
+  updateUnitConfirm();
+}
+
+function updateUnitConfirm() {
+  const n = selectedUnits.size;
+  document.getElementById('unitCount').textContent =
+    n === 0 ? 'No units selected' : `${n} unit${n>1?'s':''} selected`;
+  document.getElementById('unitConfirmBtn').disabled = n === 0;
+}
+
+function confirmUnits() {
+  // Build filtered question pool
+  if (selectedUnits.size === 0) return;
+  activeQuestionPool = QUESTIONS.filter(q => selectedUnits.has(q.u));
+  if (activeQuestionPool.length === 0) activeQuestionPool = QUESTIONS;
+  document.getElementById('unitSelect').style.display = 'none';
+  startGame(pendingMode);
+}
+
+function backToModes() {
+  document.getElementById('unitSelect').style.display = 'none';
+  document.getElementById('modeSelect').style.display = 'flex';
+}
+
+// ─────────── START GAME ───────────
+function startGame(mode) {
+  gameMode = mode;
+  carX=0; carSpeed=(mode==='free'||mode==='serious')?0:5; carLateralV=0; gateZ=380;
+  score=0; coins=0; streak=0; hints=0; shields=0;
+  usedQuestions.clear(); questionQueue=[];
+
+  // Serious mode: hide shop button and controls flair
+  const shopBtn = document.getElementById('shopBtn');
+  if (mode === 'serious') {
+    shopBtn.style.display = 'none';
+    document.getElementById('streakBox').style.display = 'none';
+    document.getElementById('coinsBox').style.display = 'none';
+  } else {
+    shopBtn.style.display = '';
+    document.getElementById('streakBox').style.display = '';
+    document.getElementById('coinsBox').style.display = '';
+  }
+
+  if(mode==='speed') MAX_SPEED=14;
+  else if(mode==='forward') MAX_SPEED=10;
+  else MAX_SPEED=12;
+
+  loadQuestion();
+  updateUI();
+}
+</script>
+</body>
+</html>
